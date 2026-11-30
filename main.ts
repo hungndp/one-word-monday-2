@@ -1,26 +1,41 @@
-// One Word Monday — my Monday in exactly one word.
-// The entry is the word itself; nothing else belongs in entry.txt.
+// One Word Monday — entry program.
+// Writes exactly one word to $MAKEFUN_OUTPUT_DIR/entry.txt.
+
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const WORD = "snooze";
+// The word. Monday, in one breath: the week starting over, again.
+const WORD = "again";
 
-// Gate: exactly one word — 1–16 characters, no whitespace, no newline.
-// (The kit gate allows 1–16 UTF-8 characters; we hold the stricter single-word rule.)
-if (!/^\S{1,16}$/.test(WORD)) {
-  throw new Error(
-    `entry must be a single word of 1-16 non-space characters, got: ${JSON.stringify(WORD)}`,
-  );
+// The kit gate: /output/entry.txt must be UTF-8 text of 1 to 16
+// characters, not only whitespace. Enforce the same shape here so a
+// bad word fails loudly at build time instead of at the gate.
+function checkWord(word: string): void {
+  if (word.length < 1 || word.length > 16) {
+    throw new Error(`word must be 1-16 characters, got ${word.length}`);
+  }
+  if (/\s/.test(word)) {
+    throw new Error("word must contain no whitespace");
+  }
+  if (word.trim() !== word) {
+    throw new Error("word must not have leading or trailing whitespace");
+  }
+}
+
+// The grader runs on a read-only filesystem as uid 65534, so never
+// delete the output directory itself: create it if missing, then
+// clear only what is inside it.
+function clearDirContents(dir: string): void {
+  mkdirSync(dir, { recursive: true });
+  for (const name of readdirSync(dir)) {
+    rmSync(join(dir, name), { recursive: true, force: true });
+  }
 }
 
 function main(): void {
+  checkWord(WORD);
   const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-  // uid-65534-safe: create the dir if needed, then clear only its CONTENTS —
-  // never delete the directory itself (the grader runs on a read-only fs).
-  mkdirSync(outDir, { recursive: true });
-  for (const name of readdirSync(outDir)) {
-    rmSync(join(outDir, name), { recursive: true, force: true });
-  }
+  clearDirContents(outDir);
   writeFileSync(join(outDir, "entry.txt"), WORD, "utf8");
 }
 
